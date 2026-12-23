@@ -1,0 +1,9 @@
+﻿namespace SImulator.ViewModel.Model;
+
+public enum Tasks
+{
+    NoTask,
+    MoveNext,
+    ShowTheme,
+    HostlessAdvance,
+}

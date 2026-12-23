@@ -1,0 +1,58 @@
+diff --git a/src/client/SIHostClient.ts b/src/client/SIHostClient.ts
+index f8614d3..fd180d9 100644
+--- a/src/client/SIHostClient.ts
++++ b/src/client/SIHostClient.ts
+@@ -20,6 +20,17 @@ interface AuthorizationData {
+ 	AuthTicket?: string | null;
+ }
+ 
++type RoomPanel<T extends unknown[]> = {
++	receive(payload: string, send: (...args: T) => Promise<boolean>): void;
++	clear(): void;
++};
++
++const simulator = globalThis as typeof globalThis & {
++	siHostlessAppeals?: RoomPanel<[string]> & { showStatus(message: string): void };
++	siHostlessPointInput?: RoomPanel<[string, number, number]>;
++	siHostlessQuestionSelection?: RoomPanel<[number, number, number]>;
++};
++
+ export default class SIHostClient implements ISIHostClient {
+ 	private isDisconnecting = false;
+ 
+@@ -64,11 +75,26 @@ export default class SIHostClient implements ISIHostClient {
+ 
+ 		this.connection = connectionBuilder.build();
+ 
+-		this.connection.on('Receive', listener.onReceive.bind(listener));
+-		this.connection.on('Disconnect', listener.onDisconnect.bind(listener));
++		const connection = this.connection;
++		connection.on('Receive', message => listener.onReceive(message));
++		connection.on('HostlessAppeals', payload =>
++			simulator.siHostlessAppeals?.receive(payload, id => connection.invoke<boolean>('RequestAppeal', id)));
++		connection.on('HostlessAppealResult', message => simulator.siHostlessAppeals?.showStatus(message));
++		connection.on('HostlessPointInput', payload =>
++			simulator.siHostlessPointInput?.receive(payload, (id, x, y) => connection.invoke<boolean>('SubmitHostlessPoint', id, x, y)));
++		connection.on('HostlessQuestionSelection', payload =>
++			simulator.siHostlessQuestionSelection?.receive(payload, (id, theme, question) =>
++				connection.invoke<boolean>('SelectHostlessQuestion', id, theme, question)));
++		connection.on('Disconnect', () => {
++			simulator.siHostlessAppeals?.clear();
++			simulator.siHostlessPointInput?.clear();
++			simulator.siHostlessQuestionSelection?.clear();
++			listener.onDisconnect();
++		});
+ 		this.connection.on('GamePersonsChanged', listener.onGamePersonsChanged.bind(listener));
+ 
+ 		this.connection.onreconnecting(e => {
++			simulator.siHostlessQuestionSelection?.clear();
+ 			if (this.isDisconnecting) {
+ 				return;
+ 			}
+@@ -259,4 +285,4 @@ export default class SIHostClient implements ISIHostClient {
+ 		this.joinInfo = null;
+ 		this.completed = true;
+ 	}
+-}
+\ No newline at end of file
++}

@@ -1,0 +1,36 @@
+diff --git a/src/components/gameTable/TableGameThemes/TableGameThemes.tsx b/src/components/gameTable/TableGameThemes/TableGameThemes.tsx
+index ed414f7..dc123d0 100644
+--- a/src/components/gameTable/TableGameThemes/TableGameThemes.tsx
++++ b/src/components/gameTable/TableGameThemes/TableGameThemes.tsx
+@@ -82,6 +82,8 @@ function TableGameThemes(): JSX.Element {
+ 			remainingAnimationTimeRef.current = 0;
+ 			timerRef.current = null;
+ 			appDispatch(showLogo());
++			const simulator = globalThis as typeof globalThis & { siGameThemesFinished?: () => void };
++			simulator.siGameThemesFinished?.();
+ 		}, remainingAnimationTimeRef.current);
+ 	};
+ 
+diff --git a/src/utils/DemoGameClient.ts b/src/utils/DemoGameClient.ts
+index b328b01..3b26271 100644
+--- a/src/utils/DemoGameClient.ts
++++ b/src/utils/DemoGameClient.ts
+@@ -212,7 +212,10 @@ export default class DemoGameClient implements IGameClient {
+ 	}
+ 
+ 	onMediaCompleted(contentType: string, contentValue: string): Promise<boolean> {
+-		throw new Error('Method not implemented.');
++		const simulator = globalThis as typeof globalThis & {
++			siHostlessMediaCompleted?: (type: string, value: string) => boolean;
++		};
++		return Promise.resolve(simulator.siHostlessMediaCompleted?.(contentType, contentValue) ?? false);
+ 	}
+ 
+ 	async pass(): Promise<boolean> {
+@@ -467,4 +470,4 @@ export default class DemoGameClient implements IGameClient {
+ 				break;
+ 		}
+ 	}
+-}
+\ No newline at end of file
++}

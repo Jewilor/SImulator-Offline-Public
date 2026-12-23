@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Mode" xml:space="preserve"><value>Play without a showman</value></data>
+  <data name="Buzz" xml:space="preserve"><value>Who buzzes in?</value></data>
+  <data name="AnswerPrompt" xml:space="preserve"><value>{0}, enter your answer</value></data>
+  <data name="Submit" xml:space="preserve"><value>Submit</value></data>
+  <data name="Skip" xml:space="preserve"><value>Pass</value></data>
+  <data name="StakePrompt" xml:space="preserve"><value>{0}, enter your stake (1–{1})</value></data>
+  <data name="ReviewPrompt" xml:space="preserve"><value>Check {0}’s answer against the solution</value></data>
+  <data name="Accept" xml:space="preserve"><value>Accept answer</value></data>
+  <data name="Reject" xml:space="preserve"><value>Mark incorrect</value></data>
+  <data name="ChooseListedOption" xml:space="preserve"><value>Enter the label of one of the displayed options or click the option.</value></data>
+  <data name="StakeRange" xml:space="preserve"><value>Enter a whole number from 1 to {0}.</value></data>
+  <data name="LocalModel" xml:space="preserve"><value>Check answers with a local model</value></data>
+  <data name="ModelUnavailable" xml:space="preserve"><value>The local model could not start. Players will review text answers.</value></data>
+  <data name="Checking" xml:space="preserve"><value>Checking the answer…</value></data>
+  <data name="Appeal" xml:space="preserve"><value>Challenge</value></data>
+  <data name="Half" xml:space="preserve"><value>Half credit</value></data>
+</root>

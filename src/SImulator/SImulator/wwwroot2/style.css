@@ -1,0 +1,131 @@
+html, body, #reactHost {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+	font-family: 'Standard';
+}
+
+button.join:nth-child(1), button.join:nth-child(3) {
+    display: none;
+}
+
+.miniApp {
+	height: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+}
+
+.tableContextView {
+	width: 100%;
+}
+
+	.tableContextView .reactionButton, .tableContextView .ready_button {
+		display: none;
+	}
+
+.gameInfoBlock .gameInfoBlock__header {
+	flex: initial !important;
+}
+#hostless-question-selection {
+    position: fixed;
+    z-index: 9999;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94vw, 52rem);
+    max-height: 82dvh;
+    box-sizing: border-box;
+    overflow: auto;
+    padding: 1rem;
+    border: 1px solid #536a9d;
+    border-radius: 0.8rem;
+    background: #18243d;
+    color: #fff;
+    font: 1rem system-ui, sans-serif;
+}
+
+#hostless-question-selection h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+}
+
+#hostless-question-selection table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0.25rem;
+}
+
+#hostless-question-selection th {
+    min-width: 6rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+#hostless-question-selection button {
+    min-width: 2.4rem;
+    min-height: 2.75rem;
+    border: 1px solid #5372a6;
+    border-radius: 0.35rem;
+    background: #284570;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+#hostless-question-selection button:focus-visible {
+    outline: 2px solid #bfd6ff;
+}
+
+#hostless-question-selection button:disabled {
+    opacity: 0.55;
+}
+
+#hostless-question-selection p:empty {
+    display: none;
+}
+
+#hostless-point-input {
+    position: fixed;
+    z-index: 9999;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    box-sizing: border-box;
+    color: #fff;
+    background: #18243d;
+    font: 1rem system-ui, sans-serif;
+}
+
+#hostless-point-input h2 { margin: 0; font-size: 1.15rem; white-space: pre-line; }
+#hostless-point-input p { margin: 0; }
+.point-image-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.point-image-controls button {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0.3rem 0.65rem;
+    color: inherit;
+    background: #284570;
+    border: 1px solid #7998cb;
+    border-radius: 0.35rem;
+    font: inherit;
+}
+.point-image-controls button:disabled { opacity: 0.55; }
+.point-image-viewport { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.point-image-frame { position: relative; width: 100%; }
+.point-image-frame img { display: block; width: 100%; height: auto; user-select: none; cursor: crosshair; }
+.point-image-marker {
+    position: absolute;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 3px #264d9a;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}

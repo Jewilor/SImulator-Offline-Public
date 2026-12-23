@@ -1,0 +1,145 @@
+@font-face {
+    font-family: 'Clefs';
+    src: url('./Clefs.eot');
+    src: url('./Clefs.eot?#iefix') format('embedded-opentype'), url('./Clefs.woff') format('woff'), url('./Clefs.ttf') format('truetype'), url('./Clefs.svg#Clefs') format('svg');
+    font-weight: normal;
+    font-style: normal;
+}
+
+html, body, #reactHost {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+	font-family: 'Standard';
+}
+
+.playersAndTable {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+#table {
+	flex: 2.5 !important;
+}
+
+.gamePlayers {
+    flex-direction: row !important;
+    background: #0a0e30 !important;
+    margin: 0 !important;
+    width: 100% !important;
+}
+
+    .gamePlayers li {
+        flex: 1 !important;
+        height: auto !important;
+        margin: 0 !important;
+        max-width: initial !important;
+    }
+
+    .gamePlayers .playerCard {
+        padding: 0 !important;
+    }
+
+    .gamePlayers div.playerInfo {
+        background-color: transparent !important;
+        color: white !important;
+        display: flex !important;
+    }
+
+    .gamePlayers .playerInfo .name {
+        display: initial !important;
+    }
+
+    .gamePlayers li.me div.name, .gamePlayers li.me div.stakeHost, .gamePlayers li.me div.sum {
+        color: white !important;
+    }
+
+    .gamePlayers li .playerInfo div.stakeHost {
+        display: none !important;
+    }
+
+    .gamePlayers .playerAvatar {
+        display: none !important;
+    }
+
+    .gamePlayers .gamePlayer.state_press div.playerInfo {
+        color: darkblue !important;
+    }
+
+    .gamePlayers li.state_press.me div.name, .gamePlayers li.state_press.me div.stakeHost, .gamePlayers li.state_press.me div.sum {
+        color: darkblue !important;
+    }
+
+.stakeHost, .censorButton {
+    display: none !important;
+}
+
+.gamePlayer .progress {
+    top: 0 !important;
+}
+
+.tableBackground {
+	opacity: 1 !important;
+}
+
+.clickableAnswer {
+    pointer-events: none;
+    cursor: default;
+    text-decoration: none;
+}
+
+@media screen and (min-width: 1100px) and (min-height: 700px) {
+    .gamePlayer {
+        font-size: 35px !important;
+    }
+
+        .gamePlayer:nth-last-child(n+6),
+        .gamePlayer:nth-last-child(n+6) ~ li {
+            font-size: 30px !important;
+        }
+
+        .gamePlayer:nth-last-child(n+9),
+        .gamePlayer:nth-last-child(n+9) ~ li {
+            font-size: 25px !important;
+        }
+}
+
+@media screen and (min-width: 1600px) and (min-height: 700px) {
+    .gamePlayer {
+        font-size: 50px !important;
+    }
+
+        .gamePlayer:nth-last-child(n+6),
+        .gamePlayer:nth-last-child(n+6) ~ li {
+            font-size: 45px !important;
+        }
+
+        .gamePlayer:nth-last-child(n+9),
+        .gamePlayer:nth-last-child(n+9) ~ li {
+            font-size: 40px !important;
+        }
+}
+.choosing-image-point #table img.inGameImg { cursor: crosshair; }
+.right-image-point {
+    position: fixed;
+    z-index: 9999;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 4px solid #fbff72;
+    box-shadow: 0 0 0 3px #18243d;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.right-image-region {
+    position: fixed;
+    z-index: 9999;
+    box-sizing: border-box;
+    border: 3px solid #fbff72;
+    box-shadow: 0 0 0 2px #18243d;
+    pointer-events: none;
+}

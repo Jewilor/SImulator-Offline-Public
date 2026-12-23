@@ -1,0 +1,8 @@
+# Лицензии и происхождение компонентов
+
+- **SImulator и код SI.** Это независимый форк проекта Владимира Хиля. Исходный код распространяется по MIT с сохранением исходного уведомления об авторских правах и текста лицензии в `LICENSE`. Названия SIGame и SImulator используются для указания происхождения программы. [Исходный проект](https://github.com/VladimirKhil/SI) · [Лицензия MIT](https://github.com/VladimirKhil/SI/blob/master/LICENSE)
+- **SIOnline.** Встроенное табло и веб-клиент SImulator собраны из исходников SIOnline с патчами данного форка. Эти компоненты распространяются по GNU GPL v3. [Ревизии исходников и порядок сборки](web/simulator/sionline/README.md) · [Лицензия GPL v3](web/simulator/sionline/COPYING)
+- **Qwen3‑VL‑2B Instruct GGUF.** Весы Q4_K_M и проектор Q8_0 получены от Qwen и распространяются по Apache 2.0. Текст лицензии находится в `answer-model/LICENSE-Qwen-VL`. [Репозиторий модели](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF)
+- **llama.cpp.** Комплектный сервер распространяется по MIT, а уведомления для него и LLVM OpenMP находятся в `answer-model`. [Лицензия llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE)
+- **Microsoft .NET и WebView2.** Уведомления .NET включены в папку `licenses`. WebView2 поставляется в виде оригинального автономного установщика Microsoft. [Распространение WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#offline-deployment)
+- **Паки вопросов.** Лицензии программы и модели не распространяются на пользовательские паки и их медиафайлы. Такие паки не входят в новую сборку.
