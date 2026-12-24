@@ -39,9 +39,10 @@ internal sealed class LocalAnswerModel : IDisposable
             var prompts = await JsonSerializer.DeserializeAsync<Prompts>(stream, JsonSerializerOptions.Web, cancellationToken);
             if (prompts == null || string.IsNullOrWhiteSpace(prompts.GradeAnswer) ||
                 string.IsNullOrWhiteSpace(prompts.GradeNamedAnswer) || string.IsNullOrWhiteSpace(prompts.LocateImage) ||
-                string.IsNullOrWhiteSpace(prompts.ConfirmRegion))
+                string.IsNullOrWhiteSpace(prompts.ConfirmRegion) ||
+                (prompts.GradeTrackAnswer != null && string.IsNullOrWhiteSpace(prompts.GradeTrackAnswer)))
             {
-                LastFailure = "answer-model/prompts.json must provide all four prompt texts.";
+                LastFailure = "answer-model/prompts.json contains a missing or empty prompt.";
                 return false;
             }
 
@@ -242,7 +243,7 @@ internal sealed class LocalAnswerModel : IDisposable
     // Null means the model could not establish a verdict.
     internal async Task<decimal?> GradeAsync(
         string question, string[] right, string[] wrong, string notes, string? rubric, string answer, CancellationToken cancellationToken,
-        bool isAppeal = false, string[]? partial = null)
+        bool isAppeal = false, string[]? partial = null, bool isTrack = false)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
@@ -251,6 +252,12 @@ internal sealed class LocalAnswerModel : IDisposable
         try
         {
             var halfAllowed = rubric != null || partial?.Length > 0;
+            var prompt = isTrack ? _prompts.GradeTrackAnswer ?? _prompts.GradeAnswer : _prompts.GradeAnswer;
+            if (partial?.Length > 0)
+            {
+                prompt = _prompts.GradeNamedAnswer;
+            }
+
             var verdicts = halfAllowed ? new[] { "correct", "half", "wrong", "review" } : ["correct", "wrong", "review"];
             var input = JsonSerializer.Serialize(new { question, right, wrong, notes, rubric, answer, isAppeal, partial }, ModelInputJson);
             using var response = await _client.PostAsJsonAsync("v1/chat/completions", new
@@ -260,9 +267,7 @@ internal sealed class LocalAnswerModel : IDisposable
                     new
                     {
                         role = "system",
-                        content = partial?.Length > 0
-                            ? _prompts.GradeNamedAnswer
-                            : _prompts.GradeAnswer
+                        content = prompt
                     },
                     new { role = "user", content = input }
                 },
@@ -319,5 +324,6 @@ internal sealed class LocalAnswerModel : IDisposable
         }
     }
 
-    private sealed record Prompts(string GradeAnswer, string GradeNamedAnswer, string LocateImage, string ConfirmRegion);
+    private sealed record Prompts(
+        string GradeAnswer, string GradeNamedAnswer, string LocateImage, string ConfirmRegion, string? GradeTrackAnswer);
 }

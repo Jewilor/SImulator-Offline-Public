@@ -58,6 +58,31 @@ public sealed class HostlessGameTests
         Assert.That(game.Players[0].Sum, Is.EqualTo(expectedScore));
     }
 
+    [TestCase("Трек + исполнитель", "Eminem - Venom ", "Eminem - venom", 100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom ", "Venom - eminem", 100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom ", "Venom Eminem", 100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom ", "Eminem venom", 100)]
+    [TestCase("Трек + Группа", "No Doubt - Don't Speak", "Don’t Speak — No Doubt", 100)]
+    [TestCase("Трек + исполнители", "Miyagi & Эндшпиль - I Got Love", "I Got Love Miyagi Эндшпиль", 100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom", "Venom", -100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom", "Eminem", -100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom", "Venom Drake", -100)]
+    [TestCase("Назвать фильм по песне", "Альфа - Бета", "Бета Альфа", -100)]
+    [TestCase("Чья фраза?", "Олаф - Холодное сердце", "Холодное сердце Олаф", -100)]
+    public async Task TrackAndArtist_OnlyAcceptsCompletePairsForMusicQuestions(
+        string instruction, string key, string answer, int expectedScore)
+    {
+        var question = CreateQuestion();
+        question.Parameters[QuestionParameterNames.Question] = TextContent(instruction);
+        question.Right.Add(key);
+        await using var game = await StartAsync(new GeneratedPackage(question));
+        await SelectFirstQuestionAsync(game);
+        await AdvanceUntilAsync(game, () => game.HostlessCanBuzz);
+        Assert.That(game.OnPlayerPressed(game.Players[0]), Is.True);
+        Submit(game, answer);
+        Assert.That(game.Players[0].Sum, Is.EqualTo(expectedScore));
+    }
+
     [Test]
     public async Task WebAnswer_UsesTheSameTypoToleranceAndOnlyAcceptsThePlayersFinalSubmission()
     {
@@ -300,8 +325,9 @@ public sealed class HostlessGameTests
         Assert.That(player.Wrong, Is.Zero);
     }
 
-    [Test]
-    public async Task WebAppeal_RechecksOnceAndDoesNotOpenManualReview()
+    [TestCase("phone-1")]
+    [TestCase("phone-2")]
+    public async Task WebAppeal_RechecksOnceAndDoesNotOpenManualReview(string requester)
     {
         await using var game = await StartAsync(new TestPackageSource());
         var first = game.Players[0];
@@ -316,10 +342,10 @@ public sealed class HostlessGameTests
         var assessment = game.HostlessAssessments.Single();
 
         await WaitUntilAsync(() => game.HostlessAppealsOpen);
-        Assert.That(await game.TryAppealAsync("phone-1", assessment.Id), Is.Null);
         Assert.That(await game.TryAppealAsync("unknown", assessment.Id), Is.Null);
-        Assert.That(await game.TryAppealAsync("phone-2", assessment.Id), Is.Not.Null);
+        Assert.That(await game.TryAppealAsync(requester, assessment.Id), Is.Not.Null);
         Assert.That(game.HostlessReviewPlayer, Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-1", assessment.Id), Is.Null);
         Assert.That(await game.TryAppealAsync("phone-2", assessment.Id), Is.Null);
         Assert.That(first.Sum, Is.EqualTo(100));
     }

@@ -727,6 +727,13 @@ public sealed partial class GameViewModel
             return -1m;
         }
 
+        var rubric = HostlessScoringRubric.Read(question, notes);
+        var isTrack = rubric == null && HostlessTrackAnswerChecker.IsRequested(question);
+        if (isTrack && HostlessTrackAnswerChecker.Check(answer, right, allowTypos: !isAppeal) is bool trackVerdict)
+        {
+            return trackVerdict ? 1m : -1m;
+        }
+
         var exact = HostlessScoringRubric.GradeCompoundKey(question, notes, answer, right, wrong, allowTypos: !isAppeal);
         if (exact.HasValue || !Settings.Model.UseLocalAnswerModel || _localAnswerModel is not { } model ||
             (string.IsNullOrWhiteSpace(question) && right.All(string.IsNullOrWhiteSpace)))
@@ -734,12 +741,11 @@ public sealed partial class GameViewModel
             return exact;
         }
 
-        var rubric = HostlessScoringRubric.Read(question, notes);
         var partial = HostlessScoringRubric.GetCompoundReferences(question, notes, right, 0.5m);
         var verdict = partial.Length > 0
             ? await model.GradeAsync(question, HostlessScoringRubric.GetCompoundReferences(question, notes, right, 1m),
                 wrong, notes, null, answer, _answerModelCancellation.Token, isAppeal, partial)
-            : await model.GradeAsync(question, right, wrong, notes, rubric, answer, _answerModelCancellation.Token, isAppeal);
+            : await model.GradeAsync(question, right, wrong, notes, rubric, answer, _answerModelCancellation.Token, isAppeal, isTrack: isTrack);
 
         if (!_answerModelCancellation.IsCancellationRequested && model.LastFailure is { } failure)
         {
@@ -889,7 +895,7 @@ public sealed partial class GameViewModel
 
         var requester = Players.FirstOrDefault(player => player.IsConnected && player.Id == connectionId);
         var assessment = HostlessAssessments.FirstOrDefault(item => item.Id == assessmentId);
-        if (requester == null || assessment == null || ReferenceEquals(requester, assessment.Player) ||
+        if (requester == null || assessment == null ||
             ReferenceEquals(_appeal, assessment) || !_submittedWebAppeals.Add(assessment.Id))
         {
             return null;
@@ -935,13 +941,12 @@ public sealed partial class GameViewModel
             return;
         }
 
+        var available = HostlessAppealsOpen
+            ? HostlessAssessments.Where(item => !ReferenceEquals(item, _appeal) && !_submittedWebAppeals.Contains(item.Id))
+                .Select(item => new WebAppeal(item.Id, item.Player.Name, item.Answer, item.Points)).ToArray()
+            : [];
         foreach (var player in Players.Where(player => player.IsConnected && player.Id != null))
         {
-            var available = HostlessAppealsOpen
-                ? HostlessAssessments.Where(item => !ReferenceEquals(item.Player, player) &&
-                    !ReferenceEquals(item, _appeal) && !_submittedWebAppeals.Contains(item.Id))
-                    .Select(item => new WebAppeal(item.Id, item.Player.Name, item.Answer, item.Points)).ToArray()
-                : [];
             executor.SetAppeals(player.Id!, available);
         }
     }

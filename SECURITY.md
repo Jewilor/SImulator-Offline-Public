@@ -1,6 +1,6 @@
 # Безопасность SImulator Offline
 
-В этом репозитории предварительные релизы собираются из `dev`. Стабильная версия доступна в [исходном репозитории SImulator Offline](https://github.com/Jewilor/SImulator-Offline/releases/latest).
+Ветка master содержит стабильную версию. Предварительные релизы собраны из dev.
 
 Сообщайте об уязвимостях через [закрытую форму GitHub](https://github.com/Jewilor/SImulator-Offline-Public/security/advisories/new). Укажите тег релиза, версию Windows и наблюдаемое поведение. Удалите из вложений личные данные, коды входа и чужие паки.
 
