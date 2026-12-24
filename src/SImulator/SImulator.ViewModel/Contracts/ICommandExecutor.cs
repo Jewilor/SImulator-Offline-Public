@@ -18,7 +18,7 @@ public interface ICommandExecutor
 
     void AskPressButton();
 
-    void SetAppeals(string connectionId, IReadOnlyList<WebAppeal> appeals) { }
+    void SetAppeals(string connectionId, WebAppealWindow? appeals) { }
 
     void SetQuestionSelection(string connectionId, WebQuestionSelection? selection) { }
 
@@ -27,7 +27,9 @@ public interface ICommandExecutor
     void ClosePointAnswer(string connectionId, Guid requestId) { }
 }
 
-public sealed record WebAppeal(Guid Id, string Name, string Answer, int Points);
+public sealed record WebAppealWindow(Guid Id, bool Revealed, bool Claimed, WebAppeal[] Players);
+
+public sealed record WebAppeal(int Number, string Name, string? Answer, int? Points);
 
 public sealed record WebQuestionSelection(int Id, WebQuestionTheme[] Themes);
 

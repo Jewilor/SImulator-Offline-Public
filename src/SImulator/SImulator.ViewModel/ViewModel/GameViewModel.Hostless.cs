@@ -18,7 +18,7 @@ public sealed partial class GameViewModel
 {
     private readonly SimpleCommand _buzzWithoutShowman;
     private readonly Queue<PlayerInfo> _hostlessParticipants = new();
-    private readonly List<(PlayerInfo Player, string Answer)> _hostlessDirectAnswers = new();
+    private readonly List<(PlayerInfo Player, string Answer, Guid Id)> _hostlessDirectAnswers = new();
     private PlayerInfo? _hostlessAnswerer;
     private PlayerInfo? _hostlessStaker;
     private bool _hostlessAnswerRevealed;
@@ -40,10 +40,16 @@ public sealed partial class GameViewModel
     private bool _checkingAnswer;
     private HostlessAssessment? _appeal;
     private readonly HashSet<Guid> _submittedWebAppeals = new();
+    private readonly Dictionary<Guid, TaskCompletionSource<string?>> _pendingWebAppeals = new();
+    private (Guid Id, PlayerInfo Player)? _liveWebAnswer;
+    private Guid _webAppealWindowId;
+    private PlayerInfo? _webAppealOwner;
+    private bool _webAppealSubmitted;
     private int _hostlessAdvanceGeneration;
     private int? _hostlessMediaGeneration;
 
     private const int HostlessRevealMs = 8_000;
+    private const int HostlessAppealMs = 5_000;
     private long _hostlessRevealDeadline;
     private int _webQuestionSelectionId;
     private WebQuestionSelection? HostlessQuestionSelection { get; set; }
@@ -147,8 +153,29 @@ public sealed partial class GameViewModel
         }
 
         HostlessAnswerRevealed = true;
+        _webAppealWindowId = Guid.NewGuid();
+        _webAppealOwner = null;
+        _webAppealSubmitted = false;
+        _submittedWebAppeals.Clear();
         _hostlessRevealDeadline = Environment.TickCount64 + HostlessRevealMs;
         HostlessAppealsOpen = HostlessAssessments.Count > 0;
+        OnPropertyChanged(nameof(HostlessAppealsOpen));
+        UpdateWebAppeals();
+        if (HostlessAppealsOpen)
+        {
+            _ = CloseAppealsAsync(_hostlessRevealDeadline);
+        }
+    }
+
+    private async Task CloseAppealsAsync(long revealDeadline)
+    {
+        await Task.Delay(HostlessAppealMs);
+        if (_isDisposed || _hostlessRevealDeadline != revealDeadline)
+        {
+            return;
+        }
+
+        HostlessAppealsOpen = false;
         OnPropertyChanged(nameof(HostlessAppealsOpen));
         UpdateWebAppeals();
     }
@@ -186,9 +213,13 @@ public sealed partial class GameViewModel
         }
     }
 
-    public sealed record HostlessAssessment(PlayerInfo Player, string Answer, decimal Factor, int Points)
+    public sealed class HostlessAssessment(PlayerInfo player, string answer, decimal factor, int points, Guid id)
     {
-        public Guid Id { get; } = Guid.NewGuid();
+        public PlayerInfo Player { get; } = player;
+        public string Answer { get; } = answer;
+        public decimal Factor { get; internal set; } = factor;
+        public int Points { get; internal set; } = points;
+        public Guid Id { get; } = id;
     }
 
     public ObservableCollection<HostlessAssessment> HostlessAssessments { get; } = new();
@@ -493,7 +524,12 @@ public sealed partial class GameViewModel
         HostlessQuestionText = "";
         _hostlessDisplayedText.Clear();
         HostlessNotes = "";
-        var appealsWereOpen = HostlessAppealsOpen;
+        var appealsWereOpen = HostlessAppealsOpen || _liveWebAnswer != null;
+        _liveWebAnswer = null;
+        _webAppealWindowId = Guid.Empty;
+        _webAppealOwner = null;
+        _webAppealSubmitted = false;
+        CancelPendingWebAppeals();
         HostlessAssessments.Clear();
         HostlessAppealsOpen = false;
         OnPropertyChanged(nameof(HostlessAppealsOpen));
@@ -507,11 +543,26 @@ public sealed partial class GameViewModel
         }
     }
 
+    private void CancelPendingWebAppeals()
+    {
+        foreach (var pending in _pendingWebAppeals.Values)
+        {
+            pending.TrySetResult("Оспаривание закрыто");
+        }
+
+        _pendingWebAppeals.Clear();
+    }
+
     private void OpenHostlessInput(PlayerInfo player)
     {
         HostlessAnswer = "";
         OnPropertyChanged(nameof(HostlessAnswer));
         HostlessAnswerer = player;
+        _liveWebAnswer = (Guid.NewGuid(), player);
+        _webAppealWindowId = Guid.NewGuid();
+        _webAppealOwner = null;
+        _webAppealSubmitted = false;
+        UpdateWebAppeals();
         if (IsHostlessPointAnswer && _hostlessPointDuration > 0)
         {
             ThinkingTimeMax = _hostlessPointDuration;
@@ -568,9 +619,9 @@ public sealed partial class GameViewModel
         if (!_hostlessParticipants.TryDequeue(out var player))
         {
             CheckingHostlessAnswer = true;
-            foreach (var (answerer, answer) in _hostlessDirectAnswers.ToArray())
+            foreach (var (answerer, answer, id) in _hostlessDirectAnswers.ToArray())
             {
-                var verdict = await ScoreHostlessAnswerAsync(answerer, answer);
+                var verdict = await ScoreHostlessAnswerAsync(answerer, answer, id);
                 if (_answerModelCancellation.IsCancellationRequested)
                 {
                     return;
@@ -638,13 +689,14 @@ public sealed partial class GameViewModel
 
     private async void FinishHostlessAnswer(string answer)
     {
-        if (HostlessAnswerer is not { } player || HostlessAnswerRevealed || IsPaused || _isDisposed)
+        if (HostlessAnswerer is not { } player || _liveWebAnswer is not { } live || HostlessAnswerRevealed || IsPaused || _isDisposed)
         {
             return;
         }
 
         CloseHostlessPointInput();
         HostlessAnswerer = null;
+        var id = live.Id;
         StopThinkingTimer_Executed(0);
 
         if (player.IsConnected && player.Id is { } connectionId)
@@ -654,13 +706,15 @@ public sealed partial class GameViewModel
 
         if (_hostlessDirect)
         {
-            _hostlessDirectAnswers.Add((player, answer));
+            _hostlessDirectAnswers.Add((player, answer, id));
+            _liveWebAnswer = null;
+            UpdateWebAppeals();
             OpenNextHostlessDirectAnswer();
             return;
         }
 
         CheckingHostlessAnswer = true;
-        var right = await ScoreHostlessAnswerAsync(player, answer);
+        var right = await ScoreHostlessAnswerAsync(player, answer, id);
         if (_answerModelCancellation.IsCancellationRequested)
         {
             return;
@@ -683,10 +737,17 @@ public sealed partial class GameViewModel
         }
     }
 
-    private async Task<decimal> ScoreHostlessAnswerAsync(PlayerInfo player, string answer)
+    private async Task<decimal> ScoreHostlessAnswerAsync(PlayerInfo player, string answer, Guid id)
     {
         if (string.IsNullOrWhiteSpace(answer))
         {
+            if (_pendingWebAppeals.Remove(id, out var skipped))
+            {
+                skipped.TrySetResult("Ответ не отправлен");
+            }
+
+            _liveWebAnswer = null;
+            UpdateWebAppeals();
             ApplyScore(player, false);
             return -1m;
         }
@@ -706,7 +767,18 @@ public sealed partial class GameViewModel
 
         var finalFactor = factor ?? -1m;
         var points = ApplyScore(player, finalFactor > 0, finalFactor);
-        HostlessAssessments.Add(new(player, answer, finalFactor, points));
+        var assessment = new HostlessAssessment(player, answer, finalFactor, points, id);
+        HostlessAssessments.Add(assessment);
+        _liveWebAnswer = null;
+        UpdateWebAppeals();
+
+        if (_pendingWebAppeals.Remove(id, out var pending))
+        {
+            var result = await ReviewWebAppealAsync(assessment, false);
+            pending.TrySetResult(result);
+            return assessment.Factor;
+        }
+
         return finalFactor;
     }
 
@@ -742,6 +814,12 @@ public sealed partial class GameViewModel
         }
 
         var partial = HostlessScoringRubric.GetCompoundReferences(question, notes, right, 0.5m);
+        if (isTrack)
+        {
+            // A decorative player and its timestamps are not part of the author's clue.
+            question = string.Join("\n", question.Split('\n').Where(line => line.Any(char.IsLetter)));
+        }
+
         var verdict = partial.Length > 0
             ? await model.GradeAsync(question, HostlessScoringRubric.GetCompoundReferences(question, notes, right, 1m),
                 wrong, notes, null, answer, _answerModelCancellation.Token, isAppeal, partial)
@@ -884,71 +962,6 @@ public sealed partial class GameViewModel
         HostlessReviewAnswer = assessment.Answer;
         OnPropertyChanged(nameof(HostlessReviewPlayer));
         OnPropertyChanged(nameof(HostlessReviewAnswer));
-    }
-
-    public async Task<string?> TryAppealAsync(string connectionId, Guid assessmentId)
-    {
-        if (!HostlessAppealsOpen || Environment.TickCount64 >= _hostlessRevealDeadline)
-        {
-            return null;
-        }
-
-        var requester = Players.FirstOrDefault(player => player.IsConnected && player.Id == connectionId);
-        var assessment = HostlessAssessments.FirstOrDefault(item => item.Id == assessmentId);
-        if (requester == null || assessment == null ||
-            ReferenceEquals(_appeal, assessment) || !_submittedWebAppeals.Add(assessment.Id))
-        {
-            return null;
-        }
-
-        var reward = IsCommonPrice ? Price : assessment.Player.Stake;
-        var penalty = Settings.Model.SubstractOnWrong ? (IsCommonPrice ? NegativePrice ?? Price : assessment.Player.Stake) : 0;
-        var basicVerdict = JudgeHostlessAnswer(assessment.Answer);
-        UpdateWebAppeals();
-        var verdict = _hostlessNumericDeviation.HasValue || IsHostlessPointAnswer || LocalInfo.LayoutMode == LayoutMode.AnswerOptions
-            ? basicVerdict.HasValue ? (basicVerdict.Value ? 1m : -1m) : (decimal?)null
-            : await JudgeHostlessTextAsync(assessment.Answer, basicVerdict, isAppeal: true);
-
-        if (_answerModelCancellation.IsCancellationRequested)
-        {
-            return null;
-        }
-
-        if (!verdict.HasValue || verdict == assessment.Factor || !Players.Contains(assessment.Player))
-        {
-            return "Оценка сохранена";
-        }
-
-        var points = verdict > 0 ? (int)(reward * verdict.Value) : -penalty;
-        var player = assessment.Player;
-        player.Sum += points - assessment.Points;
-        if ((assessment.Factor > 0) != (verdict > 0))
-        {
-            var change = verdict > 0 ? 1 : -1;
-            player.Right += change;
-            player.Wrong -= change;
-        }
-
-        _gameLogger.Write("Appeal: {0}, {1} → {2}", player.Name, assessment.Points, points);
-        return $"Оценка изменена: {points:+0;-0;0}";
-    }
-
-    private void UpdateWebAppeals()
-    {
-        var executor = _buttonManager?.TryGetCommandExecutor();
-        if (executor == null)
-        {
-            return;
-        }
-
-        var available = HostlessAppealsOpen
-            ? HostlessAssessments.Where(item => !ReferenceEquals(item, _appeal) && !_submittedWebAppeals.Contains(item.Id))
-                .Select(item => new WebAppeal(item.Id, item.Player.Name, item.Answer, item.Points)).ToArray()
-            : [];
-        foreach (var player in Players.Where(player => player.IsConnected && player.Id != null))
-        {
-            executor.SetAppeals(player.Id!, available);
-        }
     }
 
     private void ResolveHostlessReview(decimal factor)

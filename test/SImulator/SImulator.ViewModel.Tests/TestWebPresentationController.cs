@@ -36,6 +36,7 @@ internal sealed class TestWebPresentationController : IPresentationController
     public Action<int>? DeletionCallback { get; set; }
     public event Action<Exception>? Error { add { } remove { } }
     public bool CanControlMedia => false;
+    public void ShowAppealNotice(string playerName) => AddCommand($"Appeal: {playerName}");
 
     public Action<int>? PlayerSelectionCallback { get; set; }
 

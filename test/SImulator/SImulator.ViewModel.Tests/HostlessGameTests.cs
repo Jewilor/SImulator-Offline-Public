@@ -62,6 +62,9 @@ public sealed class HostlessGameTests
     [TestCase("Трек + исполнитель", "Eminem - Venom ", "Venom - eminem", 100)]
     [TestCase("Трек + исполнитель", "Eminem - Venom ", "Venom Eminem", 100)]
     [TestCase("Трек + исполнитель", "Eminem - Venom ", "Eminem venom", 100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom ", "Веном Эминем", 100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom ", "Эминем Веном", 100)]
+    [TestCase("Трек + исполнитель", "Eminem - Venom ", "Веном", -100)]
     [TestCase("Трек + Группа", "No Doubt - Don't Speak", "Don’t Speak — No Doubt", 100)]
     [TestCase("Трек + исполнители", "Miyagi & Эндшпиль - I Got Love", "I Got Love Miyagi Эндшпиль", 100)]
     [TestCase("Трек + исполнитель", "Eminem - Venom", "Venom", -100)]
@@ -285,14 +288,14 @@ public sealed class HostlessGameTests
     }
 
     private static async Task<GameViewModel> StartAsync(
-        IPackageSource source, bool subtractOnWrong = true, TestButtonManagerFactory? buttons = null)
+        IPackageSource source, bool subtractOnWrong = true, TestButtonManagerFactory? buttons = null, int playerCount = 2)
     {
         var platform = new TestPlatformManager(buttons);
         PlatformManager.Instance = platform;
         var main = new MainViewModel(new AppSettings
         {
             PlayWithoutShowman = true,
-            PlayerCount = 2,
+            PlayerCount = playerCount,
             UsePlayersKeys = buttons == null ? PlayerKeysModes.None : PlayerKeysModes.WebNew,
             SubstractOnWrong = subtractOnWrong,
             ThinkingTime = 30,
@@ -325,29 +328,139 @@ public sealed class HostlessGameTests
         Assert.That(player.Wrong, Is.Zero);
     }
 
-    [TestCase("phone-1")]
-    [TestCase("phone-2")]
-    public async Task WebAppeal_RechecksOnceAndDoesNotOpenManualReview(string requester)
+    [Test]
+    public async Task LiveAppeal_WaitsForSubmissionAndDoesNotChargeThePenaltyTwice()
     {
-        await using var game = await StartAsync(new TestPackageSource());
+        var buttons = new TestButtonManagerFactory();
+        await using var game = await StartAsync(new TestPackageSource(), buttons: buttons);
         var first = game.Players[0];
         var second = game.Players[1];
         Assert.That(game.TryConnectPlayer(first.Name, "phone-1"), Is.True);
         Assert.That(game.TryConnectPlayer(second.Name, "phone-2"), Is.True);
         await SelectFirstQuestionAsync(game);
         await WaitUntilAsync(() => game.HostlessCanBuzz);
-        Assert.That(await game.TryAppealAsync("phone-2", Guid.NewGuid()), Is.Null);
+        game.OnPlayerPressed(first.Name);
+        var live = buttons.Appeals["phone-1"];
+        Assert.That(live.Players.Single().Answer, Is.Null);
+        Assert.That(live.Players.Single().Points, Is.Null);
+        Assert.That(buttons.Appeals.ContainsKey("phone-2"), Is.False);
+        Assert.That(await game.TryAppealAsync("phone-2", live.Id, ""), Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-1", live.Id, ""), Is.Not.Null);
+        Assert.That(buttons.Appeals["phone-1"].Claimed, Is.True);
+        var review = game.TryAppealAsync("phone-1", live.Id, "1");
+        Assert.That(review.IsCompleted, Is.False);
+        Assert.That(first.Sum, Is.Zero);
+        Assert.That(await game.TryAppealAsync("phone-1", live.Id, "1"), Is.Null);
+        var board = (TestWebPresentationController)game.PresentationController;
+        Assert.That(board.Commands, Does.Contain($"Appeal: {first.Name}"));
+
+        game.OnPlayerAnswered(first.Name, "Самый умный", false);
+        Assert.That(await review.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo("Оценка сохранена"));
+        Assert.That(first.Sum, Is.EqualTo(-100));
+        Assert.That(first.Wrong, Is.EqualTo(1));
+        Assert.That(first.Right, Is.Zero);
+        Assert.That(buttons.Appeals, Is.Empty);
+        game.OnPlayerPressed(second.Name);
+        game.OnPlayerAnswered(second.Name, "Игры разума", false);
+        await WaitUntilAsync(() => game.HostlessAppealsOpen);
+        var after = buttons.Appeals["phone-2"];
+        Assert.That(after.Id, Is.Not.EqualTo(live.Id));
+        Assert.That(await game.TryAppealAsync("phone-1", live.Id, "1"), Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-2", after.Id, ""), Is.Not.Null);
+        Assert.That(await game.TryAppealAsync("phone-1", after.Id, ""), Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-2", after.Id, "1"), Is.EqualTo("Оценка изменена: +100"));
+        Assert.That(first.Sum, Is.EqualTo(100));
+        Assert.That(first.Wrong, Is.Zero);
+        Assert.That(first.Right, Is.EqualTo(1));
+        Assert.That(second.Sum, Is.EqualTo(100));
+    }
+
+    [Test]
+    public async Task WebAppeal_ClosesAfterFiveSecondsWhileAnswerIsStillVisible()
+    {
+        var buttons = new TestButtonManagerFactory();
+        await using var game = await StartAsync(new TestPackageSource(), buttons: buttons);
+        var first = game.Players[0];
+        Assert.That(game.TryConnectPlayer(first.Name, "phone-1"), Is.True);
+        await SelectFirstQuestionAsync(game);
+        await WaitUntilAsync(() => game.HostlessCanBuzz);
         game.OnPlayerPressed(first.Name);
         game.OnPlayerAnswered(first.Name, "Игры разума", false);
-        var assessment = game.HostlessAssessments.Single();
+        await WaitUntilAsync(() => game.HostlessAppealsOpen);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var appeal = buttons.Appeals["phone-1"];
+        await WaitUntilAsync(() => !game.HostlessAppealsOpen);
+        Assert.That(timer.Elapsed.TotalSeconds, Is.InRange(4.7, 6.5));
+        Assert.That(game.HostlessAnswerRevealed, Is.True);
+        Assert.That(buttons.Appeals, Is.Empty);
+        Assert.That(await game.TryAppealAsync("phone-1", appeal.Id, ""), Is.Null);
+        Assert.That(first.Sum, Is.EqualTo(100));
+    }
+
+    [Test]
+    public async Task WebAppeal_OnlyParticipantsCanClaimAndConfirmOnce()
+    {
+        var buttons = new TestButtonManagerFactory();
+        await using var game = await StartAsync(new TestPackageSource(), buttons: buttons);
+        var first = game.Players[0];
+        var second = game.Players[1];
+        Assert.That(game.TryConnectPlayer(first.Name, "phone-1"), Is.True);
+        Assert.That(game.TryConnectPlayer(second.Name, "phone-2"), Is.True);
+        await SelectFirstQuestionAsync(game);
+        await WaitUntilAsync(() => game.HostlessCanBuzz);
+        Assert.That(await game.TryAppealAsync("phone-2", Guid.NewGuid(), ""), Is.Null);
+        game.OnPlayerPressed(first.Name);
+        game.OnPlayerAnswered(first.Name, "Игры разума", false);
+        await WaitUntilAsync(() => game.HostlessAppealsOpen);
+        var window = buttons.Appeals["phone-1"];
+        Assert.That(buttons.Appeals.ContainsKey("phone-2"), Is.False);
+        Assert.That(await game.TryAppealAsync("unknown", window.Id, ""), Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-2", window.Id, ""), Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-1", window.Id, "1"), Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-1", window.Id, ""), Is.Not.Null);
+        Assert.That(await game.TryAppealAsync("phone-1", window.Id, "1,1"), Is.EqualTo("Оценка сохранена"));
+        Assert.That(game.HostlessReviewPlayer, Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-1", window.Id, "1"), Is.Null);
+        Assert.That(first.Sum, Is.EqualTo(100));
+    }
+
+    [TestCase("2,3", new[] { -100, 100, 100, -100, -100 })]
+    [TestCase("1-5", new[] { 100, 100, 100, 100, 100 })]
+    [TestCase("1-3,2,3-5", new[] { 100, 100, 100, 100, 100 })]
+    public async Task WebAppeal_GrantsFullCreditOnlyToSelectedPlayers(string numbers, int[] expected)
+    {
+        var buttons = new TestButtonManagerFactory();
+        await using var game = await StartAsync(new TestPackageSource(), buttons: buttons, playerCount: 5);
+        for (var index = 0; index < game.Players.Count; index++)
+        {
+            Assert.That(game.TryConnectPlayer(game.Players[index].Name, $"phone-{index + 1}"), Is.True);
+        }
+
+        await SelectFirstQuestionAsync(game);
+        foreach (var player in game.Players)
+        {
+            await WaitUntilAsync(() => game.HostlessCanBuzz);
+            game.OnPlayerPressed(player.Name);
+            game.OnPlayerAnswered(player.Name, "Самый умный", false);
+        }
 
         await WaitUntilAsync(() => game.HostlessAppealsOpen);
-        Assert.That(await game.TryAppealAsync("unknown", assessment.Id), Is.Null);
-        Assert.That(await game.TryAppealAsync(requester, assessment.Id), Is.Not.Null);
-        Assert.That(game.HostlessReviewPlayer, Is.Null);
-        Assert.That(await game.TryAppealAsync("phone-1", assessment.Id), Is.Null);
-        Assert.That(await game.TryAppealAsync("phone-2", assessment.Id), Is.Null);
-        Assert.That(first.Sum, Is.EqualTo(100));
+        var window = buttons.Appeals["phone-2"];
+        Assert.That(window.Players.Select(player => player.Number), Is.EqualTo(new[] { 1, 2, 3, 4, 5 }));
+        Assert.That(await game.TryAppealAsync("phone-2", window.Id, ""), Is.Not.Null);
+        Assert.That(buttons.Appeals.Keys, Is.EquivalentTo(new[] { "phone-2" }));
+        Assert.That(await game.TryAppealAsync("phone-3", window.Id, ""), Is.Null);
+        Assert.That(await game.TryAppealAsync("phone-3", window.Id, "1-5"), Is.Null);
+        foreach (var invalid in new[] { "0", "6", "3-1", "1,,2", "1-2-3", "1,a" })
+        {
+            Assert.That(await game.TryAppealAsync("phone-2", window.Id, invalid), Does.Contain("Укажите номера"));
+        }
+
+        Assert.That(game.Players.Select(player => player.Sum), Is.All.EqualTo(-100));
+        Assert.That(await game.TryAppealAsync("phone-2", window.Id, numbers), Is.Not.Null);
+        Assert.That(game.Players.Select(player => player.Sum), Is.EqualTo(expected));
+        Assert.That(await game.TryAppealAsync("phone-2", window.Id, "1-5"), Is.Null);
+        Assert.That(game.Players.Select(player => player.Sum), Is.EqualTo(expected));
     }
 
     [TestCase("Беймакс", 100)]

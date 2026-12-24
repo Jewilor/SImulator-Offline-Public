@@ -165,6 +165,8 @@ public interface IPresentationController : IDisposable
 
     void ShowPointRegion(PointRegion region) { }
 
+    void ShowAppealNotice(string playerName) { }
+
     void PlayerIsRight(int playerIndex);
 
     void PlayerIsWrong(int playerIndex);

@@ -7,6 +7,14 @@ const boardLoadId = Date.now().toString(36) + Math.random().toString(36).slice(2
 window.chrome.webview.addEventListener('message', ({ data }) => {
     if (data?.type === 'hostReady' && data.id === boardLoadId) {
         clearInterval(readyTimer);
+    } else if (data?.type === 'appealNotice') {
+        document.getElementById('appeal-notice')?.remove();
+        const notice = document.createElement('div');
+        notice.id = 'appeal-notice';
+        notice.setAttribute('role', 'status');
+        notice.textContent = `Оспорил: ${data.playerName}`;
+        document.body.append(notice);
+        window.setTimeout(() => notice.remove(), 5_000);
     } else if (data?.type === 'pointInput') {
         pointRequest = data.requestId;
         document.body.classList.toggle('choosing-image-point', Boolean(pointRequest));

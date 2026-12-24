@@ -2104,6 +2104,7 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
         try
         {
             _answerModelCancellation.Cancel();
+            CancelPendingWebAppeals();
             _localAnswerModel?.Dispose();
             PresentationController.Dispose();
 
@@ -2578,7 +2579,7 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
 
                 _gameActions.ConnectPlayer(player);
                 SendWebQuestionSelection(player);
-                if (HostlessAppealsOpen)
+                if (HostlessAppealsOpen || _liveWebAnswer != null || (!HostlessAnswerRevealed && HostlessAssessments.Count > 0))
                 {
                     UpdateWebAppeals();
                 }
@@ -2596,7 +2597,7 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
 
                 _gameActions.ConnectPlayer(player);
                 SendWebQuestionSelection(player);
-                if (HostlessAppealsOpen)
+                if (HostlessAppealsOpen || _liveWebAnswer != null || (!HostlessAnswerRevealed && HostlessAssessments.Count > 0))
                 {
                     UpdateWebAppeals();
                 }

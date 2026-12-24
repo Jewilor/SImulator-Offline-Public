@@ -116,10 +116,18 @@ public sealed class ButtonHubNew(IGameRepository gameRepository, IHubContext<But
         Clients.Caller.Receive(message);
     }
 
-    public Task<bool> RequestAppeal(string assessmentId) =>
-        Context.Items.ContainsKey("userName") && System.Guid.TryParse(assessmentId, out var id)
-            ? gameRepository.TryAppealAsync(Context.ConnectionId, id, hubContext.Clients.Client(Context.ConnectionId).HostlessAppealResult)
+    public Task<bool> RequestAppeal(string request)
+    {
+        if (!Context.Items.ContainsKey("userName") || request is not { Length: > 0 and <= 300 })
+        {
+            return Task.FromResult(false);
+        }
+
+        var parts = request.Split(':', 2);
+        return parts.Length == 2 && System.Guid.TryParse(parts[0], out var id)
+            ? gameRepository.TryAppealAsync(Context.ConnectionId, id, parts[1], hubContext.Clients.Client(Context.ConnectionId).HostlessAppealResult)
             : Task.FromResult(false);
+    }
 
     public Task<bool> SelectHostlessQuestion(int selectionId, int themeIndex, int questionIndex) =>
         Context.Items.ContainsKey("userName")

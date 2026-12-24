@@ -11,14 +11,15 @@ internal sealed class TestButtonManagerFactory : ButtonManagerFactory
 {
     public ConcurrentDictionary<string, WebQuestionSelection> Selections { get; } = new();
     public ConcurrentDictionary<string, Guid> PointRequests { get; } = new();
+    public ConcurrentDictionary<string, WebAppealWindow> Appeals { get; } = new();
 
     public override Task<IButtonManager?> CreateAsync(AppSettings settings, IButtonManagerListener listener, IPlatformService platform) =>
         settings.UsePlayersKeys == PlayerKeysModes.WebNew
-            ? Task.FromResult<IButtonManager?>(new TestWebButtons(listener, Selections, PointRequests))
+            ? Task.FromResult<IButtonManager?>(new TestWebButtons(listener, Selections, PointRequests, Appeals))
             : base.CreateAsync(settings, listener, platform);
 
     private sealed class TestWebButtons(IButtonManagerListener listener, ConcurrentDictionary<string, WebQuestionSelection> selections,
-        ConcurrentDictionary<string, Guid> pointRequests)
+        ConcurrentDictionary<string, Guid> pointRequests, ConcurrentDictionary<string, WebAppealWindow> appeals)
         : ButtonManagerBase(listener), ICommandExecutor
     {
         public override bool ArePlayersManaged() => true;
@@ -33,6 +34,17 @@ internal sealed class TestButtonManagerFactory : ButtonManagerFactory
         public void Cancel() { }
         public void Cancel(string connectionId) { }
         public void AskPressButton() { }
+        public void SetAppeals(string connectionId, WebAppealWindow? window)
+        {
+            if (window == null)
+            {
+                appeals.TryRemove(connectionId, out _);
+            }
+            else
+            {
+                appeals[connectionId] = window;
+            }
+        }
         public void AskPointAnswer(string connectionId, Guid requestId, Uri image, string caption) => pointRequests[connectionId] = requestId;
         public void ClosePointAnswer(string connectionId, Guid requestId) => pointRequests.TryRemove(connectionId, out _);
 

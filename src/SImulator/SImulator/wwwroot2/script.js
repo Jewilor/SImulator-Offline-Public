@@ -1,9 +1,9 @@
 // The web client forwards the current player's appeal options over its existing game connection.
 globalThis.siHostlessAppeals = {
     receive(payload, requestAppeal) {
-        const entries = JSON.parse(payload);
+        const phase = JSON.parse(payload);
         this.clear();
-        if (entries.length === 0) {
+        if (!phase) {
             return;
         }
 
@@ -11,34 +11,64 @@ globalThis.siHostlessAppeals = {
         panel.id = "hostless-appeals";
         panel.setAttribute("aria-label", "Оспаривание ответов");
         Object.assign(panel.style, {
-            position: "fixed", left: "0", right: "0", bottom: "0", zIndex: "9999",
-            padding: "0.5rem", maxHeight: "40vh", overflowY: "auto",
+            position: "fixed", right: "0.5rem", top: "0.5rem", zIndex: "9999",
+            padding: "0.6rem", maxWidth: "90vw", maxHeight: "42vh", overflowY: "auto",
             color: "#fff", background: "#18243d", font: "16px system-ui"
         });
 
-        for (const entry of entries) {
-            const row = document.createElement("div");
-            row.style.margin = "0.3rem";
-            const label = document.createElement("span");
-            label.textContent = `${entry.name}: ${entry.answer} (${entry.points}) `;
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = "Оспорить";
-            button.style.padding = "0.4rem 0.6rem";
-            button.addEventListener("click", async () => {
-                button.disabled = true;
-                this.showStatus("Проверяем оспаривание…");
-                try {
-                    if (!(await requestAppeal(entry.id))) {
-                        this.showStatus("Оспаривание закрыто");
-                    }
-                } catch {
-                    button.disabled = false;
-                    this.showStatus("Не удалось проверить оспаривание");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = phase.claimed ? "Подтвердить" : "Оспорить";
+        button.style.padding = "0.5rem 0.75rem";
+        const submit = async numbers => {
+            button.disabled = true;
+            try {
+                if (!(await requestAppeal(phase.id + ":" + numbers))) {
+                    this.showStatus("Оспаривание закрыто");
+                }
+            } catch {
+                this.showStatus("Не удалось отправить оспаривание");
+            } finally {
+                button.disabled = false;
+            }
+        };
+
+        if (!phase.claimed) {
+            button.addEventListener("click", () => submit(""));
+            panel.append(button);
+        } else {
+            const description = document.createElement("div");
+            description.textContent = phase.revealed ? "Засчитать ответы" : "Перепроверить ответы";
+            panel.append(description);
+            for (const player of phase.players) {
+                const row = document.createElement("div");
+                const answer = player.answer == null ? "" : `: ${player.answer} (${player.points})`;
+                row.textContent = `${player.number}. ${player.name}${answer}`;
+                row.style.overflowWrap = "anywhere";
+                panel.append(row);
+            }
+
+            const form = document.createElement("form");
+            const label = document.createElement("label");
+            label.textContent = "Номера игроков";
+            label.htmlFor = "appeal-players";
+            const input = document.createElement("input");
+            input.id = "appeal-players";
+            input.type = "text";
+            input.placeholder = "1, 2,3 или 1-5";
+            input.required = true;
+            input.maxLength = 256;
+            input.autocomplete = "off";
+            input.style.cssText = "display:block;width:100%;box-sizing:border-box;font:inherit;margin:0.4rem 0;padding:0.4rem";
+            button.type = "submit";
+            form.append(label, input, button);
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                if (input.value.trim()) {
+                    submit(input.value.trim());
                 }
             });
-            row.append(label, button);
-            panel.append(row);
+            panel.append(form);
         }
         document.body.append(panel);
     },
@@ -54,7 +84,7 @@ globalThis.siHostlessAppeals = {
         status.setAttribute("role", "status");
         status.textContent = message;
         Object.assign(status.style, {
-            position: "fixed", right: "0.5rem", bottom: "0.5rem", zIndex: "10000",
+            position: "fixed", right: "0.5rem", bottom: "0.5rem", zIndex: "10000", whiteSpace: "pre-line",
             padding: "0.5rem", color: "#fff", background: "#18243d"
         });
         document.body.append(status);

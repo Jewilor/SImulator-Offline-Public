@@ -568,6 +568,8 @@ public sealed class WebPresentationController : IPresentationController, IWebInt
 
     public void ShowPointRegion(PointRegion region) => SendMessage(new { Type = "pointRegion", Region = region });
 
+    public void ShowAppealNotice(string playerName) => SendMessage(new { Type = "appealNotice", PlayerName = playerName });
+
     public void OnSimpleRightAnswer(string answer) => SendMessage(new
     {
         Type = "rightAnswer",

@@ -123,6 +123,22 @@ body {
         }
 }
 .choosing-image-point #table img.inGameImg { cursor: crosshair; }
+#appeal-notice {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+    max-width: 90vw;
+    padding: 0.6em 1em;
+    border-radius: 0.5em;
+    background: #18243d;
+    color: #fff;
+    font: bold clamp(18px, 2.5vw, 40px) system-ui;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+
 .right-image-point {
     position: fixed;
     z-index: 9999;

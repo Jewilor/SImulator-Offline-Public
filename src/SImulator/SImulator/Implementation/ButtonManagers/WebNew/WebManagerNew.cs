@@ -162,7 +162,7 @@ public sealed class WebManagerNew(WebApplication webApplication, IGameRepository
 
     public void AskPressButton() => SendMessage("TRY");
 
-    public void SetAppeals(string connectionId, IReadOnlyList<WebAppeal> appeals)
+    public void SetAppeals(string connectionId, WebAppealWindow? appeals)
     {
         var context = webApplication.Services.GetRequiredService<IHubContext<ButtonHubNew, IButtonClient>>();
         context.Clients.Client(connectionId).HostlessAppeals(JsonSerializer.Serialize(appeals, JsonSerializerOptions.Web));
@@ -271,16 +271,20 @@ internal sealed class GameRepository(IButtonManagerListener listener, IPlatformS
         },
         exc => platformService.ShowMessage(exc.Message));
 
-    public async Task<bool> TryAppealAsync(string connectionId, Guid assessmentId, Func<string, Task> sendResult)
+    public async Task<bool> TryAppealAsync(string connectionId, Guid windowId, string numbers, Func<string, Task> sendResult)
     {
-        var review = await UI.ExecuteAsync(() => listener.TryAppealAsync(connectionId, assessmentId),
+        var review = await UI.ExecuteAsync(() => listener.TryAppealAsync(connectionId, windowId, numbers),
             exc => platformService.ShowMessage(exc.Message));
         if (review == null || (review.IsCompletedSuccessfully && review.Result == null))
         {
             return false;
         }
 
-        _ = SendAppealResultAsync(review, sendResult);
+        if (numbers.Length > 0)
+        {
+            _ = SendAppealResultAsync(review, sendResult);
+        }
+
         return true;
     }
 
