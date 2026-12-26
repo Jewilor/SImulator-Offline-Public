@@ -10,6 +10,7 @@ using SImulator.ViewModel.ButtonManagers;
 using SImulator.ViewModel.Contracts;
 using System.Data;
 using System.IO;
+using SImulator.ViewModel.Model;
 using System.Text.Json;
 using System;
 using System.Collections.Generic;
@@ -28,8 +29,9 @@ public sealed class WebManagerNew(WebApplication webApplication, IGameRepository
     /// <inheritdoc />
     public override string WebAccessCode => accessCode;
 
-    internal static async Task<WebManagerNew> CreateAsync(int port, IButtonManagerListener buttonManagerListener, IPlatformService platformService)
+    internal static async Task<WebManagerNew> CreateAsync(AppSettings settings, IButtonManagerListener buttonManagerListener, IPlatformService platformService)
     {
+        var port = settings.WebPort;
         var builder = WebApplication.CreateBuilder();
 
         // Configure the URL for the web application
@@ -45,7 +47,7 @@ public sealed class WebManagerNew(WebApplication webApplication, IGameRepository
         builder.Services.AddSingleton<IGameRepository>(gameRepository);
 
         var webApplication = builder.Build();
-        var roomAccess = new WebRoomAccess(port);
+        var roomAccess = new WebRoomAccess(port, settings.WebPasswordRequired, settings.WebPassword);
         roomAccess.Protect(webApplication);
         var pointImages = new ConcurrentDictionary<Guid, string>();
         var contentTypes = new FileExtensionContentTypeProvider();
@@ -162,6 +164,10 @@ public sealed class WebManagerNew(WebApplication webApplication, IGameRepository
 
     public void AskPressButton() => SendMessage("TRY");
 
+    public void SendPauseState(string connectionId, bool paused) =>
+        webApplication.Services.GetRequiredService<IHubContext<ButtonHubNew, IButtonClient>>()
+            .Clients.Client(connectionId).PauseState(paused);
+
     public void SetAppeals(string connectionId, WebAppealWindow? appeals)
     {
         var context = webApplication.Services.GetRequiredService<IHubContext<ButtonHubNew, IButtonClient>>();
@@ -270,6 +276,10 @@ internal sealed class GameRepository(IButtonManagerListener listener, IPlatformS
             }
         },
         exc => platformService.ShowMessage(exc.Message));
+
+    public Task<bool> SetWebPauseAsync(string connectionId, bool paused) =>
+        UI.ExecuteAsync(() => listener.TrySetWebPause(connectionId, paused),
+            exc => platformService.ShowMessage(exc.Message));
 
     public async Task<bool> TryAppealAsync(string connectionId, Guid windowId, string numbers, Func<string, Task> sendResult)
     {

@@ -953,7 +953,7 @@
                                        VerticalAlignment="Center"
                                        Margin="10,0,0,0"
                                        FontWeight="SemiBold"
-                                       Text="{Binding WebAccessCode, StringFormat='PIN {0}'}" />
+                                       Text="{Binding WebAccessCode}" />
 
                             <ToggleButton
                                 Content="{x:Static lp:Resources.ShowQRCode}"
@@ -1801,6 +1801,7 @@
         </TabItem>
 
         <TabItem Header="{x:Static lp:Resources.Buttons}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="2,2,0,0">
                 <TextBlock Style="{StaticResource Title}" Text="{x:Static lp:Resources.Buttons}" />
                 <TextBlock FontStyle="Italic" TextWrapping="Wrap" Text="{x:Static lp:Resources.TableHotKeysHint}" />
@@ -1941,6 +1942,19 @@
                 
                 <StackPanel>
                     <TextBlock FontStyle="Italic" Margin="0,5,0,0" TextWrapping="Wrap" Text="{x:Static lp:Resources.WebButtonsHint}" />
+                    <StackPanel IsEnabled="{Binding Mode, Converter={StaticResource IsStart}, Mode=OneWay}">
+                        <TextBlock Style="{StaticResource Header}" Text="Вход в игру" />
+                        <CheckBox x:Name="RequireRoomPassword" Content="Требовать пароль" IsChecked="{Binding Settings.WebPasswordRequired}" />
+                        <StackPanel IsEnabled="{Binding IsChecked, ElementName=RequireRoomPassword}">
+                            <TextBlock Text="Пароль (пусто — случайный код партии)" />
+                            <PasswordBox MaxLength="256" PasswordChanged="WebPassword_Changed" Margin="0,3" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Header}" Text="Оспаривание" />
+                        <TextBlock Text="Время на нажатие после показа ответа, с (1–300)" />
+                        <TextBox Text="{Binding Settings.AppealPressSeconds}" lb:NumericBehavior.IsAttached="True" />
+                        <TextBlock Text="Время на ввод номеров после нажатия, с (1–300)" />
+                        <TextBox Text="{Binding Settings.AppealEntrySeconds}" lb:NumericBehavior.IsAttached="True" />
+                    </StackPanel>
                     <TextBlock Style="{StaticResource Header}" Text="{x:Static lp:Resources.WebButtonsPort}" />
                     
                     <TextBox
@@ -1969,6 +1983,7 @@
                     </StackPanel.Style>
                 </StackPanel>
             </StackPanel>
+            </ScrollViewer>
         </TabItem>
 
         <TabItem Header="{x:Static lp:Resources.Sounds}">

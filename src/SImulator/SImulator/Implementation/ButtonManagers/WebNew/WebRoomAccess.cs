@@ -5,12 +5,12 @@ using System.Text;
 
 namespace SImulator.Implementation.ButtonManagers.WebNew;
 
-internal sealed class WebRoomAccess(int port)
+internal sealed class WebRoomAccess(int port, bool passwordRequired, string password)
 {
     private readonly string _cookieName = $"simulator-room-{port}";
     private readonly string _sessionToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
-    public string Code { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(5));
+    public string Code { get; } = !passwordRequired ? "" : password.Length > 0 ? password : Convert.ToHexString(RandomNumberGenerator.GetBytes(5));
 
     public void Protect(WebApplication app)
     {
@@ -25,14 +25,22 @@ internal sealed class WebRoomAccess(int port)
                 return;
             }
 
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            if (!passwordRequired)
+            {
+                await next(context);
+                return;
+            }
+
             var isRoomPage = request.Path == "/" || request.Path == "/index.html";
             if (isRoomPage && HttpMethods.IsPost(request.Method))
             {
-                var code = request.HasFormContentType && request.ContentLength is > 0 and <= 256
-                    ? (await request.ReadFormAsync(context.RequestAborted))["code"].ToString().Trim().ToUpperInvariant()
+                var code = request.HasFormContentType && request.ContentLength is > 0 and <= 4096
+                    ? (await request.ReadFormAsync(context.RequestAborted))["code"].ToString()
                     : "";
                 context.Response.Headers.CacheControl = "no-store";
-                if (!Matches(Code, code))
+                if (!Matches(Code, password.Length == 0 ? code.Trim().ToUpperInvariant() : code))
                 {
                     await ShowJoinPageAsync(context, incorrectCode: true);
                     return;
@@ -95,7 +103,7 @@ internal sealed class WebRoomAccess(int port)
             {error}
             <form method="post" action="/">
                 <p><label for="code">{codeLabel}</label></p>
-                <input id="code" name="code" minlength="10" maxlength="10" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+                <input id="code" name="code" type="password" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false">
                 <button>{submit}</button>
             </form>
             </html>

@@ -116,6 +116,10 @@ public sealed class ButtonHubNew(IGameRepository gameRepository, IHubContext<But
         Clients.Caller.Receive(message);
     }
 
+    public Task<bool> SetWebPause(bool paused) => Context.Items.ContainsKey("userName")
+        ? gameRepository.SetWebPauseAsync(Context.ConnectionId, paused)
+        : Task.FromResult(false);
+
     public Task<bool> RequestAppeal(string request)
     {
         if (!Context.Items.ContainsKey("userName") || request is not { Length: > 0 and <= 300 })

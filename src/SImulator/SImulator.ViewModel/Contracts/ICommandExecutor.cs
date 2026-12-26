@@ -18,6 +18,8 @@ public interface ICommandExecutor
 
     void AskPressButton();
 
+    void SendPauseState(string connectionId, bool paused) { }
+
     void SetAppeals(string connectionId, WebAppealWindow? appeals) { }
 
     void SetQuestionSelection(string connectionId, WebQuestionSelection? selection) { }

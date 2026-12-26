@@ -15,7 +15,7 @@ internal sealed class ButtonManagerFactoryDesktop : ButtonManagerFactory
             PlayerKeysModes.Keyboard => new KeyboardHook(buttonManagerListener),
             PlayerKeysModes.Joystick => new JoystickListener(buttonManagerListener),
             PlayerKeysModes.Com => new ComButtonManager(settings.ComPort, buttonManagerListener),
-            PlayerKeysModes.WebNew => await WebManagerNew.CreateAsync(settings.WebPort, buttonManagerListener, platformService),
+            PlayerKeysModes.WebNew => await WebManagerNew.CreateAsync(settings, buttonManagerListener, platformService),
             _ => await base.CreateAsync(settings, buttonManagerListener, platformService),
         };
 }

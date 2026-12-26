@@ -161,6 +161,13 @@
                     <TextBlock Text="Port" VerticalAlignment="Center" />
                     <TextBox Text="{Binding Settings.WebPort}" Width="80" />
                 </StackPanel>
+                <CheckBox Content="Требовать пароль" IsChecked="{Binding Settings.WebPasswordRequired}" />
+                <TextBox Text="{Binding Settings.WebPassword}" PasswordChar="●" MaxLength="256" IsEnabled="{Binding Settings.WebPasswordRequired}"
+                         Watermark="Пароль (пусто — случайный код партии)" />
+                <TextBlock Text="Оспаривание: время на нажатие, с" />
+                <NumericUpDown Minimum="1" Maximum="300" Value="{Binding Settings.AppealPressSeconds}" />
+                <TextBlock Text="Время на ввод номеров после нажатия, с" />
+                <NumericUpDown Minimum="1" Maximum="300" Value="{Binding Settings.AppealEntrySeconds}" />
             </StackPanel>
         </TabItem>
     </TabControl>

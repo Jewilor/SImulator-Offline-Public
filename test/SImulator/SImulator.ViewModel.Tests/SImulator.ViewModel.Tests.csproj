@@ -13,6 +13,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../../../src/SImulator/SImulator/Implementation/ButtonManagers/WebNew/WebRoomAccess.cs" Link="WebRoomAccess.cs" />
     <ProjectReference Include="..\..\..\src\SImulator\SImulator.ViewModel\SImulator.ViewModel.csproj" />
   </ItemGroup>
 

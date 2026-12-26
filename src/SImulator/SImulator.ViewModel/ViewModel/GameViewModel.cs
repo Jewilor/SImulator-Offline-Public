@@ -608,6 +608,17 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
     /// <summary>Gets the code displayed to the organizer for the current web session.</summary>
     public string? WebAccessCode => _buttonManager?.WebAccessCode;
 
+    public bool TrySetWebPause(string connectionId, bool paused)
+    {
+        if (_isDisposed || !Players.Any(player => player.IsConnected && player.Id == connectionId))
+        {
+            return false;
+        }
+
+        IsPaused = paused;
+        return true;
+    }
+
     private bool _isPaused = false;
 
     public bool IsPaused
@@ -633,6 +644,20 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
 
     private void OnIsPausedChanged()
     {
+        if (IsPaused)
+        {
+            _appealClock.Stop();
+        }
+        else
+        {
+            _appealClock.Start();
+        }
+
+        foreach (var player in Players.Where(player => player.IsConnected && player.Id != null))
+        {
+            _buttonManager?.TryGetCommandExecutor()?.SendPauseState(player.Id!, IsPaused);
+        }
+
         PresentationController.SetPause(IsPaused, QuestionTime * 10);
 
         if (IsPaused && ActiveQuestionCommand == StopQuestionTimer)
@@ -1151,6 +1176,8 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
         UI.Execute(
             () =>
             {
+                if (IsPaused) return;
+
                 QuestionTime++;
 
                 if (QuestionTime < QuestionTimeMax)
@@ -1191,6 +1218,8 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
     private void RoundTimer_Elapsed(object? state) => UI.Execute(
         () =>
         {
+            if (IsPaused) return;
+
             RoundTime++;
 
             if (RoundTime >= RoundTimeMax)
@@ -1203,7 +1232,7 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
     private void ThinkingTimer_Elapsed(object? state) => UI.Execute(
         () =>
         {
-            if (PlayWithoutShowman && IsPaused)
+            if (IsPaused)
             {
                 return;
             }
@@ -2425,7 +2454,7 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
 
     private bool ProcessPlayerPress(int index, PlayerInfo player)
     {
-        if (PlayWithoutShowman && !HostlessCanBuzz)
+        if (IsPaused || (PlayWithoutShowman && !HostlessCanBuzz))
         {
             return false;
         }
@@ -2578,6 +2607,7 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
                 player.IsConnected = true;
 
                 _gameActions.ConnectPlayer(player);
+                _buttonManager?.TryGetCommandExecutor()?.SendPauseState(connectionId, IsPaused);
                 SendWebQuestionSelection(player);
                 if (HostlessAppealsOpen || _liveWebAnswer != null || (!HostlessAnswerRevealed && HostlessAssessments.Count > 0))
                 {
@@ -2596,6 +2626,7 @@ public sealed partial class GameViewModel : INotifyPropertyChanged, IButtonManag
                 player.IsConnected = true;
 
                 _gameActions.ConnectPlayer(player);
+                _buttonManager?.TryGetCommandExecutor()?.SendPauseState(connectionId, IsPaused);
                 SendWebQuestionSelection(player);
                 if (HostlessAppealsOpen || _liveWebAnswer != null || (!HostlessAnswerRevealed && HostlessAssessments.Count > 0))
                 {

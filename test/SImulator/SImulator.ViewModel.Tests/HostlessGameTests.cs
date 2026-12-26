@@ -376,10 +376,12 @@ public sealed class HostlessGameTests
     }
 
     [Test]
-    public async Task WebAppeal_ClosesAfterFiveSecondsWhileAnswerIsStillVisible()
+    public async Task WebAppeal_ClosesAfterConfiguredIntervalWhileAnswerIsStillVisible()
     {
         var buttons = new TestButtonManagerFactory();
         await using var game = await StartAsync(new TestPackageSource(), buttons: buttons);
+        Assert.That(game.Settings.Model.AppealPressSeconds, Is.EqualTo(9));
+        game.Settings.Model.AppealPressSeconds = 2;
         var first = game.Players[0];
         Assert.That(game.TryConnectPlayer(first.Name, "phone-1"), Is.True);
         await SelectFirstQuestionAsync(game);
@@ -390,11 +392,36 @@ public sealed class HostlessGameTests
         var timer = System.Diagnostics.Stopwatch.StartNew();
         var appeal = buttons.Appeals["phone-1"];
         await WaitUntilAsync(() => !game.HostlessAppealsOpen);
-        Assert.That(timer.Elapsed.TotalSeconds, Is.InRange(4.7, 6.5));
+        Assert.That(timer.Elapsed.TotalSeconds, Is.InRange(1.7, 3.5));
         Assert.That(game.HostlessAnswerRevealed, Is.True);
         Assert.That(buttons.Appeals, Is.Empty);
         Assert.That(await game.TryAppealAsync("phone-1", appeal.Id, ""), Is.Null);
         Assert.That(first.Sum, Is.EqualTo(100));
+    }
+
+    [Test]
+    public async Task ClaimedAppeal_HasSeparateEntryTimeAndWaitsForWebResume()
+    {
+        var buttons = new TestButtonManagerFactory();
+        await using var game = await StartAsync(new TestPackageSource(), buttons: buttons);
+        game.Settings.Model.AppealPressSeconds = 2;
+        game.Settings.Model.AppealEntrySeconds = 4;
+        var player = game.Players[0];
+        Assert.That(game.TryConnectPlayer(player.Name, "phone"), Is.True);
+        Assert.That(game.TrySetWebPause("unknown", true), Is.False);
+        await SelectFirstQuestionAsync(game);
+        await WaitUntilAsync(() => game.HostlessCanBuzz);
+        game.OnPlayerPressed(player.Name);
+        game.OnPlayerAnswered(player.Name, "Игры разума", false);
+        await WaitUntilAsync(() => game.HostlessAppealsOpen);
+        var window = buttons.Appeals["phone"];
+        Assert.That(await game.TryAppealAsync("phone", window.Id, ""), Is.Not.Null);
+        Assert.That(game.TrySetWebPause("phone", true), Is.True);
+        await Task.Delay(4200);
+        Assert.That(game.IsPaused, Is.True);
+        Assert.That(game.TrySetWebPause("phone", false), Is.True);
+        await Task.Delay(2300);
+        Assert.That(await game.TryAppealAsync("phone", window.Id, "1"), Is.EqualTo("Оценка сохранена"));
     }
 
     [Test]

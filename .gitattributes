@@ -3,6 +3,7 @@
 ###############################################################################
 * text=auto
 *.siq export-ignore
+web/simulator/sionline/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 
 ###############################################################################
 # Set default behavior for command prompt diff.

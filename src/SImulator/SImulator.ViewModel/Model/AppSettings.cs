@@ -28,6 +28,25 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// </summary>
     public bool UseLocalAnswerModel { get; set; }
 
+    public bool WebPasswordRequired { get; set; } = true;
+
+    [XmlIgnore, System.Text.Json.Serialization.JsonIgnore]
+    public string WebPassword { get; set; } = "";
+
+    private int _appealPressSeconds = 9;
+    public int AppealPressSeconds
+    {
+        get => _appealPressSeconds;
+        set => _appealPressSeconds = Math.Clamp(value, 1, 300);
+    }
+
+    private int _appealEntrySeconds = 20;
+    public int AppealEntrySeconds
+    {
+        get => _appealEntrySeconds;
+        set => _appealEntrySeconds = Math.Clamp(value, 1, 300);
+    }
+
     private const int RoundTimeDefaultValue = 600;
 
     private int _roundTime = RoundTimeDefaultValue;

@@ -26,6 +26,8 @@ public interface IGameRepository
 
     void OnPlayerStake(string connectionId, string playerName, int stake);
 
+    Task<bool> SetWebPauseAsync(string connectionId, bool paused);
+
     Task<bool> TryAppealAsync(string connectionId, Guid windowId, string numbers, Func<string, Task> sendResult);
 
     Task<bool> TrySelectQuestionAsync(string connectionId, int selectionId, int themeIndex, int questionIndex);

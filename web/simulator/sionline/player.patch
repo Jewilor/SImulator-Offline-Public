@@ -1,8 +1,7 @@
 diff --git a/src/client/SIHostClient.ts b/src/client/SIHostClient.ts
-index f8614d3..fd180d9 100644
 --- a/src/client/SIHostClient.ts
 +++ b/src/client/SIHostClient.ts
-@@ -20,6 +20,17 @@ interface AuthorizationData {
+@@ -20,6 +20,18 @@
  	AuthTicket?: string | null;
  }
  
@@ -12,6 +11,7 @@ index f8614d3..fd180d9 100644
 +};
 +
 +const simulator = globalThis as typeof globalThis & {
++	siWebPause?: { receive(paused: boolean, send: (value: boolean) => Promise<boolean>): void; clear(): void };
 +	siHostlessAppeals?: RoomPanel<[string]> & { showStatus(message: string): void };
 +	siHostlessPointInput?: RoomPanel<[string, number, number]>;
 +	siHostlessQuestionSelection?: RoomPanel<[number, number, number]>;
@@ -20,7 +20,7 @@ index f8614d3..fd180d9 100644
  export default class SIHostClient implements ISIHostClient {
  	private isDisconnecting = false;
  
-@@ -64,11 +75,26 @@ export default class SIHostClient implements ISIHostClient {
+@@ -64,11 +76,29 @@
  
  		this.connection = connectionBuilder.build();
  
@@ -28,6 +28,7 @@ index f8614d3..fd180d9 100644
 -		this.connection.on('Disconnect', listener.onDisconnect.bind(listener));
 +		const connection = this.connection;
 +		connection.on('Receive', message => listener.onReceive(message));
++		connection.on('PauseState', paused => simulator.siWebPause?.receive(paused, value => connection.invoke<boolean>('SetWebPause', value)));
 +		connection.on('HostlessAppeals', payload =>
 +			simulator.siHostlessAppeals?.receive(payload, id => connection.invoke<boolean>('RequestAppeal', id)));
 +		connection.on('HostlessAppealResult', message => simulator.siHostlessAppeals?.showStatus(message));
@@ -37,6 +38,7 @@ index f8614d3..fd180d9 100644
 +			simulator.siHostlessQuestionSelection?.receive(payload, (id, theme, question) =>
 +				connection.invoke<boolean>('SelectHostlessQuestion', id, theme, question)));
 +		connection.on('Disconnect', () => {
++			simulator.siWebPause?.clear();
 +			simulator.siHostlessAppeals?.clear();
 +			simulator.siHostlessPointInput?.clear();
 +			simulator.siHostlessQuestionSelection?.clear();
@@ -45,11 +47,32 @@ index f8614d3..fd180d9 100644
  		this.connection.on('GamePersonsChanged', listener.onGamePersonsChanged.bind(listener));
  
  		this.connection.onreconnecting(e => {
++			simulator.siWebPause?.clear();
 +			simulator.siHostlessQuestionSelection?.clear();
  			if (this.isDisconnecting) {
  				return;
  			}
-@@ -259,4 +285,4 @@ export default class SIHostClient implements ISIHostClient {
+@@ -92,6 +122,7 @@
+ 		});
+ 
+ 		this.connection.onclose(async e => {
++			simulator.siWebPause?.clear();
+ 			if (this.isDisconnecting) {
+ 				return;
+ 			}
+@@ -127,6 +158,7 @@
+ 	}
+ 
+ 	async disconnectAsync(): Promise<void> {
++		simulator.siWebPause?.clear();
+ 		if (!this.connection) {
+ 			return;
+ 		}
+@@ -256,7 +288,8 @@
+ 
+ 	/** Leaves game and finishes processing. */
+ 	async leaveGameAsync(): Promise<any> {
++		simulator.siWebPause?.clear();
  		this.joinInfo = null;
  		this.completed = true;
  	}

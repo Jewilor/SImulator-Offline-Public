@@ -16,11 +16,11 @@ public sealed partial class GameViewModel
 
         if (!HostlessAnswerRevealed)
         {
-            return _liveWebAnswer?.Player == player;
+            return _liveWebAnswer?.Player == player && (_webAppealOwner == null || _appealClock.ElapsedMilliseconds < _appealDeadline);
         }
 
         return HostlessAppealsOpen &&
-            Environment.TickCount64 < _hostlessRevealDeadline - HostlessRevealMs + HostlessAppealMs &&
+            _appealClock.ElapsedMilliseconds < _appealDeadline &&
             HostlessAssessments.Any(assessment => assessment.Player == player);
     }
 
@@ -120,6 +120,7 @@ public sealed partial class GameViewModel
             }
 
             _webAppealOwner = requester;
+            SetAppealDeadline(Settings.Model.AppealEntrySeconds);
             PresentationController.ShowAppealNotice(requester.Name);
             UpdateWebAppeals();
             return "Оспаривание открыто";
@@ -158,6 +159,11 @@ public sealed partial class GameViewModel
             {
                 reviews.Add(ReviewWebAppealAsync(assessment, revealed));
             }
+        }
+
+        if (revealed && _continuation == EndQuestion)
+        {
+            ScheduleHostlessAdvance(GetRemainingHostlessRevealMs());
         }
 
         UpdateWebAppeals();

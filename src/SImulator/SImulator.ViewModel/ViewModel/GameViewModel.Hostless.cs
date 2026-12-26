@@ -49,7 +49,8 @@ public sealed partial class GameViewModel
     private int? _hostlessMediaGeneration;
 
     private const int HostlessRevealMs = 8_000;
-    private const int HostlessAppealMs = 5_000;
+    private readonly System.Diagnostics.Stopwatch _appealClock = System.Diagnostics.Stopwatch.StartNew();
+    private long _appealDeadline;
     private long _hostlessRevealDeadline;
     private int _webQuestionSelectionId;
     private WebQuestionSelection? HostlessQuestionSelection { get; set; }
@@ -142,6 +143,12 @@ public sealed partial class GameViewModel
             return;
         }
 
+        if (HostlessAnswerRevealed && _continuation == EndQuestion && RemainingRevealTime > 0)
+        {
+            ScheduleHostlessAdvance(GetRemainingHostlessRevealMs());
+            return;
+        }
+
         Next_Executed();
     }
 
@@ -157,31 +164,56 @@ public sealed partial class GameViewModel
         _webAppealOwner = null;
         _webAppealSubmitted = false;
         _submittedWebAppeals.Clear();
-        _hostlessRevealDeadline = Environment.TickCount64 + HostlessRevealMs;
+        _hostlessRevealDeadline = _appealClock.ElapsedMilliseconds + HostlessRevealMs;
         HostlessAppealsOpen = HostlessAssessments.Count > 0;
         OnPropertyChanged(nameof(HostlessAppealsOpen));
-        UpdateWebAppeals();
         if (HostlessAppealsOpen)
         {
-            _ = CloseAppealsAsync(_hostlessRevealDeadline);
+            SetAppealDeadline(Settings.Model.AppealPressSeconds);
         }
+
+        UpdateWebAppeals();
     }
 
-    private async Task CloseAppealsAsync(long revealDeadline)
+    private void SetAppealDeadline(int seconds)
     {
-        await Task.Delay(HostlessAppealMs);
-        if (_isDisposed || _hostlessRevealDeadline != revealDeadline)
+        _appealDeadline = _appealClock.ElapsedMilliseconds + seconds * 1000;
+        _ = CloseAppealsAsync(_webAppealWindowId, _appealDeadline);
+    }
+
+    private async Task CloseAppealsAsync(Guid window, long deadline)
+    {
+        while (!_isDisposed && window == _webAppealWindowId && deadline == _appealDeadline)
+        {
+            var remaining = deadline - _appealClock.ElapsedMilliseconds;
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            await Task.Delay(IsPaused ? Math.Max(250, (int)remaining) : (int)remaining);
+        }
+
+        if (_isDisposed || window != _webAppealWindowId || deadline != _appealDeadline)
         {
             return;
         }
 
+        _webAppealSubmitted = true;
         HostlessAppealsOpen = false;
         OnPropertyChanged(nameof(HostlessAppealsOpen));
         UpdateWebAppeals();
+        if (HostlessAnswerRevealed && _continuation == EndQuestion)
+        {
+            ScheduleHostlessAdvance(GetRemainingHostlessRevealMs());
+        }
     }
 
-    private int GetRemainingHostlessRevealMs() =>
-        (int)Math.Clamp(_hostlessRevealDeadline - Environment.TickCount64, 100, HostlessRevealMs);
+    private long RemainingRevealTime =>
+        Math.Max(_hostlessRevealDeadline, HostlessAppealsOpen && !_webAppealSubmitted ? _appealDeadline : 0)
+            - _appealClock.ElapsedMilliseconds;
+
+    private int GetRemainingHostlessRevealMs() => (int)Math.Max(100, RemainingRevealTime);
 
     internal void ScheduleHostlessContent(IReadOnlyCollection<ContentItem> content, bool isLast)
     {

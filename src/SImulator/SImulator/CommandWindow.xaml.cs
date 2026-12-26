@@ -18,6 +18,14 @@ public partial class CommandWindow : Window
 
     public CommandWindow() => InitializeComponent();
 
+    private void WebPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel model && sender is System.Windows.Controls.PasswordBox box)
+        {
+            model.Settings.WebPassword = box.Password;
+        }
+    }
+
     private async void Window_Closing(object sender, CancelEventArgs e)
     {
         if (DataContext != null)

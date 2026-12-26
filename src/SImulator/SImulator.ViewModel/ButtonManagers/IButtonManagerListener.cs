@@ -36,6 +36,8 @@ public interface IButtonManagerListener
 
     void OnPlayerStake(string playerName, int stake) { }
 
+    bool TrySetWebPause(string connectionId, bool paused) => false;
+
     Task<string?> TryAppealAsync(string connectionId, Guid windowId, string numbers) => Task.FromResult<string?>(null);
 
     bool TrySelectQuestion(string connectionId, int selectionId, int themeIndex, int questionIndex) => false;

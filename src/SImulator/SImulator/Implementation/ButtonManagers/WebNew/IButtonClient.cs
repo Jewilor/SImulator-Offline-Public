@@ -10,6 +10,8 @@ public interface IButtonClient
     /// <param name="message">Incoming message.</param>
     Task Receive(Message message);
 
+    Task PauseState(bool paused);
+
     Task HostlessAppeals(string entries);
 
     Task HostlessAppealResult(string result);

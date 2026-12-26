@@ -1,3 +1,28 @@
+globalThis.siWebPause = {
+    receive(paused, send) {
+        this.clear();
+        const button = document.createElement("button");
+        button.id = "simulator-web-pause";
+        button.type = "button";
+        button.textContent = paused ? "Продолжить игру" : "Пауза";
+        button.style.cssText = "position:fixed;left:.5rem;top:.5rem;z-index:9999;padding:.5rem";
+        button.onclick = async () => {
+            button.disabled = true;
+            try {
+                if (!await send(!paused)) this.clear();
+            } catch {
+                globalThis.siHostlessAppeals.showStatus("Не удалось изменить паузу");
+            } finally {
+                button.disabled = false;
+            }
+        };
+        document.body.append(button);
+    },
+    clear() {
+        document.getElementById("simulator-web-pause")?.remove();
+    }
+};
+
 // The web client forwards the current player's appeal options over its existing game connection.
 globalThis.siHostlessAppeals = {
     receive(payload, requestAppeal) {
